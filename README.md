@@ -7,7 +7,7 @@ A lightweight Coding Agent Runtime with engineering extensions for real-world de
 [![Python](https://img.shields.io/badge/python-3.10+-blue)](https://python.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[中文](README_CN.md) | [English](README.md)
+ [English](README.md)
 
 CoreCoder includes an agent loop, tool calling, file I/O, bash execution, context compression, session persistence, and multi-model support. On top of this foundation, four engineering modules address common gaps between prototyping and production use of coding agents.
 
