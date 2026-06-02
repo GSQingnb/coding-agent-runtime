@@ -9,10 +9,12 @@ Claude Code's BashTool is 1,143 lines. This is the distilled version:
 
 import os
 import re
-import subprocess
+from pathlib import Path
+
 from .base import Tool
 from ..permissions import classify_command
 from ..sandbox import validate_bash_command, cwd_within_workspace, workspace_root
+from ..executor import get_executor
 
 # track cwd across commands (Claude Code does this too)
 _cwd: str | None = None
@@ -74,36 +76,31 @@ class BashTool(Tool):
         if not is_safe:
             return f"Blocked: sandbox violation. Reason: {reason}"
 
-        try:
-            proc = subprocess.run(
-                command,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                cwd=cwd,
-            )
+        # execute via configured backend (local or docker)
+        executor = get_executor()
+        result = executor.run(command=command, cwd=Path(cwd), timeout=timeout)
 
-            # track cd commands so next command runs in the right place
-            if proc.returncode == 0:
-                _update_cwd(command, cwd)
-            out = proc.stdout
-            if proc.stderr:
-                out += f"\n[stderr]\n{proc.stderr}"
-            if proc.returncode != 0:
-                out += f"\n[exit code: {proc.returncode}]"
-            # keep head + tail to preserve the most useful info
-            if len(out) > 15_000:
-                out = (
-                    out[:6000]
-                    + f"\n\n... truncated ({len(out)} chars total) ...\n\n"
-                    + out[-3000:]
-                )
-            return out.strip() or "(no output)"
-        except subprocess.TimeoutExpired:
+        if result.timed_out:
             return f"Error: timed out after {timeout}s"
-        except Exception as e:
-            return f"Error running command: {e}"
+
+        # track cd commands so next command runs in the right place
+        if result.returncode == 0:
+            _update_cwd(command, cwd)
+
+        out = result.stdout
+        if result.stderr:
+            out += f"\n[stderr]\n{result.stderr}"
+        if result.returncode != 0:
+            out += f"\n[exit code: {result.returncode}]"
+
+        # keep head + tail to preserve the most useful info
+        if len(out) > 15_000:
+            out = (
+                out[:6000]
+                + f"\n\n... truncated ({len(out)} chars total) ...\n\n"
+                + out[-3000:]
+            )
+        return out.strip() or "(no output)"
 
 
 def _check_dangerous(cmd: str) -> str | None:
